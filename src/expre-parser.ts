@@ -17,7 +17,9 @@ function prepareToSqliteParser(exp: string|number){
     // \b: el "not" tiene que ser una palabra, no parte de un nombre (t_diasnotr1p)
     var re=/\bnot\b\s*(\S+)\b/ig;
     var tieneNot:RegExpMatchArray|null
-    var expstr=exp.toString();
+    // Los índices impares son literales o identificadores. Al validar NOT, conservar sus límites.
+    var partes:string[] = exp.toString().split(/('(?:''|[^'])*'|"(?:""|[^"])*")/);
+    var expstr:string = partes.map((parte:string, i:number) => i % 2 ? "'valor'" : parte).join("");
     while(tieneNot=re.exec(expstr)){
         var encontre = tieneNot[1].toLocaleLowerCase();
         if(encontre[0]=='(' || encontre == 'null' || encontre == 'true' || encontre == 'false'){
@@ -27,9 +29,10 @@ function prepareToSqliteParser(exp: string|number){
             throw new Error("expression not consider: NOT without parentheses");
         }
     }
-    var paraSqlite = exp.toString()
+    var paraSqlite:string = partes.map((parte:string, i:number) => i % 2 ? parte : parte
         .replace(/::text/g,'')                 // sqlite-parser no conoce los casts de PostgreSQL
-        .replace(IS_DISTINCT_FROM, 'is not');   // ver IS_DISTINCT_FROM
+        .replace(IS_DISTINCT_FROM, 'is not')   // ver IS_DISTINCT_FROM
+    ).join('');
     // sqlite-parser sólo parsea sentencias completas: la expresión va como el resultado de un select
     return 'select ' + paraSqlite;
 }

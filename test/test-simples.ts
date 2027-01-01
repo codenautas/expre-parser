@@ -324,6 +324,18 @@ describe("expre-parser", function () {
             let expected = "a != 1"
             compare(obtained, expected);
         });
+        it("conserva el texto citado al compilar a SQL y a JavaScript", function () {
+            let expresion: string = "a::text is distinct from 'is distinct from' and b = 'not ready' and c = 'keep::text'";
+            let arbol: EPModel.BaseNode = ExpresionParser.parse(expresion);
+            let sql: Compiler = new Compiler({...compilerOptions, language: 'sql'});
+            let js: Compiler = new Compiler({...compilerOptions, language: 'js'});
+            compare(sql.toCode(arbol), "a is distinct from 'is distinct from' and b = 'not ready' and c = 'keep::text'");
+            compare(js.toCode(arbol), "a != 'is distinct from' && b == 'not ready' && c == 'keep::text'");
+        });
+        it("respeta comillas duplicadas e identificadores entre comillas", function () {
+            compare(ExpresionParser.parse("'it''s not ready::text'").mainContent, "it's not ready::text");
+            compare(ExpresionParser.parse('"is distinct from"').mainContent, "is distinct from");
+        });
         it("not dentro de un nombre no es un not", async function () {
             compilerOptions.language = 'sql'
             compiler = new Compiler(compilerOptions);
